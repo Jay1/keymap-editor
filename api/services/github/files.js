@@ -89,10 +89,21 @@ async function findCodeKeymapTemplate (installationToken, repository, branch) {
 async function commitChanges (installationId, repository, branch, layout, keymap) {
   const { data: { token: installationToken } } = await auth.createInstallationToken(installationId)
   const template = await findCodeKeymapTemplate(installationToken, repository, branch)
-
-  const generatedKeymap = zmk.generateKeymap(layout, keymap, template)
-
   const originalCodeKeymap = await findCodeKeymap(installationToken, repository, branch)
+
+  let existingHeaders = []
+
+  if (!template) {
+    const { data: originalCode } = await fetchFile(installationToken, repository, originalCodeKeymap.path, { branch, raw: true })
+    existingHeaders = [...new Set(originalCode
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => /^#include\s+/.test(line))
+      .filter(line => line !== '#include <behaviors.dtsi>'))]
+  }
+
+  const generatedKeymap = zmk.generateKeymap(layout, keymap, template, { existingHeaders })
+
   const { data: {sha, commit} } = await api.request({ url: `/repos/${repository}/commits/${branch}`, token: installationToken })
 
   const { data: { sha: newTreeSha } } = await api.request({

@@ -78,10 +78,10 @@ function parseKeymap (keymap) {
   })
 }
 
-function generateKeymap (layout, keymap, template) {
+function generateKeymap (layout, keymap, template, options = {}) {
   const encoded = encodeKeymap(keymap)
   return {
-    code: generateKeymapCode(layout, keymap, encoded, template || defaults.keymapTemplate),
+    code: generateKeymapCode(layout, keymap, encoded, template || defaults.keymapTemplate, options),
     json: generateKeymapJSON(layout, keymap, encoded)
   }
 }
@@ -111,11 +111,15 @@ ${rendered}
     .replace(layersPattern, renderedLayers.join(''))
 }
 
-function generateKeymapCode (layout, keymap, encoded, template) {
+function generateKeymapCode (layout, keymap, encoded, template, options = {}) {
   const { layer_names: names = [] } = keymap
-  const behaviourHeaders = flatten(getBehavioursUsed(keymap).map(
-    bind => get(behavioursByBind, [bind, 'includes'], [])
-  ))
+  const existingHeaders = options.existingHeaders || []
+  const behaviourHeaders = uniq([
+    ...existingHeaders,
+    ...flatten(getBehavioursUsed(keymap).map(
+      bind => get(behavioursByBind, [bind, 'includes'], [])
+    ))
+  ])
 
   return renderTemplate(template, {
     layout,
